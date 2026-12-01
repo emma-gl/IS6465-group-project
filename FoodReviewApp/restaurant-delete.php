@@ -13,7 +13,7 @@ if ($restaurant === null) {
     denyAccess();
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     deleteRestaurant($restaurantId);
-    $returnPage = hasRole('Restaurant') ? 'owner-account-info.php' : 'restaurant-list.php';
+    $returnPage = hasRole('Restaurant') ? 'owner-account-info.php' : 'admin-restaurants.php';
     header('Location: ' . $returnPage . '?deleted=' . urlencode($restaurant['name']));
     exit;
 }
@@ -40,7 +40,7 @@ if ($restaurant === null) {
                 <h1>Delete Restaurant</h1>
                 <p class="intro">
                     Are you sure you want to delete <strong><?= htmlspecialchars($restaurant['name'], ENT_QUOTES, 'UTF-8') ?></strong>?
-                    Its menu items, reviews, followers and premium membership will be removed too. This can't be undone.
+                    Its menu items, reviews and followers will be removed too, and any premium membership ends. Past payments stay in the fees report. This can't be undone.
                 </p>
                 <form class="page-actions" method="post" action="">
                     <button class="danger-button" type="submit">Delete</button>

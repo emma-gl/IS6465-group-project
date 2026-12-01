@@ -114,9 +114,12 @@ function deleteRestaurant(int $restaurantId): void
         $db->prepare(
             'DELETE FROM review WHERE food_item_id IN (SELECT food_item_id FROM food_item WHERE restaurant_id = ?)'
         )->execute([$restaurantId]);
-        foreach (['food_item', 'follow', 'premium_membership', 'restaurants'] as $table) {
+        foreach (['food_item', 'follow', 'restaurants'] as $table) {
             $db->prepare("DELETE FROM $table WHERE restaurant_id = ?")->execute([$restaurantId]);
         }
+        $db->prepare(
+            "UPDATE premium_membership SET status = 'Cancelled' WHERE restaurant_id = ? AND status = 'Active'"
+        )->execute([$restaurantId]);
         $db->commit();
     } catch (Throwable $exception) {
         $db->rollBack();
@@ -154,6 +157,7 @@ function getFoodItemRatings(int $restaurantId): array
     $statement = db()->prepare(
         'SELECT f.food_item_id AS id,
                 f.name,
+                f.description,
                 f.category,
                 f.price,
                 AVG(v.rating) AS avg_rating,
@@ -298,4 +302,105 @@ function restaurantInitials(string $name): string
     $words = array_filter(explode(' ', $name), fn ($word) => ctype_alpha(substr($word, 0, 1)));
     $letters = array_map(fn ($word) => strtoupper(substr($word, 0, 1)), array_slice($words, 0, 2));
     return implode('', $letters);
+}
+
+function getAllRestaurantsWithOwners(string $search = ''): array
+{
+    $sql = 'SELECT x.*, o.first_name AS owner_first_name, o.last_name AS owner_last_name, o.username AS owner_username,
+                   (SELECT COUNT(*) FROM food_item fi WHERE fi.restaurant_id = x.id) AS food_item_count
+            FROM (' . RESTAURANT_SELECT . ') x
+            LEFT JOIN users o ON o.user_id = x.owner_user_id';
+    $params = [];
+    if ($search !== '') {
+        $sql .= ' WHERE x.name LIKE ? OR x.cuisine LIKE ? OR x.city LIKE ?';
+        array_push($params, "%$search%", "%$search%", "%$search%");
+    }
+    $statement = db()->prepare($sql . ' ORDER BY x.name');
+    $statement->execute($params);
+    return $statement->fetchAll();
+}
+
+function updateRestaurantOwner(int $restaurantId, int $ownerUserId): void
+{
+    db()->prepare('UPDATE restaurants SET owner_user_id = ? WHERE restaurant_id = ?')->execute([$ownerUserId, $restaurantId]);
+}
+
+// ---- Food items ----
+
+function getFoodItem(int $foodItemId): ?array
+{
+    $statement = db()->prepare(
+        'SELECT food_item_id AS id, restaurant_id, name, description, price, category FROM food_item WHERE food_item_id = ?'
+    );
+    $statement->execute([$foodItemId]);
+    return $statement->fetch() ?: null;
+}
+
+// Default categories plus any already used, so editing never drops a category.
+function getFoodCategoryOptions(): array
+{
+    $defaults = ['Appetizer', 'Breakfast', 'Dessert', 'Drink', 'Entree', 'Side', 'Soup'];
+    $used = db()->query('SELECT DISTINCT category FROM food_item')->fetchAll(PDO::FETCH_COLUMN);
+    $options = array_unique(array_merge($defaults, $used));
+    sort($options, SORT_NATURAL | SORT_FLAG_CASE);
+    return array_values($options);
+}
+
+// Checks the food item form. Returns [cleaned data, list of error messages].
+function validateFoodItemInput(array $input): array
+{
+    $data = [];
+    foreach (['name', 'description', 'category', 'price'] as $field) {
+        $value = $input[$field] ?? '';
+        $data[$field] = is_string($value) ? trim($value) : '';
+    }
+
+    $errors = [];
+    if ($data['name'] === '' || mb_strlen($data['name']) > 255) {
+        $errors[] = 'Please enter the item name (up to 255 characters).';
+    }
+    if (mb_strlen($data['description']) > 1000) {
+        $errors[] = 'Descriptions can be up to 1,000 characters.';
+    }
+    if (!in_array($data['category'], getFoodCategoryOptions(), true)) {
+        $errors[] = 'Please choose a category.';
+    }
+    $price = filter_var(ltrim($data['price'], '$'), FILTER_VALIDATE_FLOAT);
+    if ($price === false || $price < 0 || $price > 10000) {
+        $errors[] = 'Please enter a price, e.g. 12.50.';
+    } else {
+        $data['price'] = round($price, 2);
+    }
+
+    return [$data, $errors];
+}
+
+function createFoodItem(int $restaurantId, array $data): int
+{
+    db()->prepare(
+        'INSERT INTO food_item (restaurant_id, name, description, price, category) VALUES (?, ?, ?, ?, ?)'
+    )->execute([$restaurantId, $data['name'], $data['description'], $data['price'], $data['category']]);
+    return (int) db()->lastInsertId();
+}
+
+function updateFoodItem(int $foodItemId, array $data): void
+{
+    db()->prepare(
+        'UPDATE food_item SET name = ?, description = ?, price = ?, category = ? WHERE food_item_id = ?'
+    )->execute([$data['name'], $data['description'], $data['price'], $data['category'], $foodItemId]);
+}
+
+// Deletes a food item together with its reviews.
+function deleteFoodItem(int $foodItemId): void
+{
+    $db = db();
+    $db->beginTransaction();
+    try {
+        $db->prepare('DELETE FROM review WHERE food_item_id = ?')->execute([$foodItemId]);
+        $db->prepare('DELETE FROM food_item WHERE food_item_id = ?')->execute([$foodItemId]);
+        $db->commit();
+    } catch (Throwable $exception) {
+        $db->rollBack();
+        throw $exception;
+    }
 }

@@ -9,6 +9,11 @@ if (hasRole('Restaurant')) {
     exit;
 }
 
+if (hasRole('Admin')) {
+    header('Location: admin.php');
+    exit;
+}
+
 require_once 'includes/restaurants.php';
 require_once 'includes/reviews.php';
 
@@ -30,6 +35,10 @@ $followedRestaurants = getFollowedRestaurants($currentUserId);
     <main class="wide">
         <h1>Account Info</h1>
         <p class="intro">A snapshot of your reviews and the restaurants you follow.</p>
+        <?php $doneMessages = ['updated' => 'Review updated.', 'deleted' => 'Review deleted.']; ?>
+        <?php if (isset($doneMessages[$_GET['done'] ?? ''])): ?>
+            <p class="form-success" role="status"><?= $doneMessages[$_GET['done']] ?></p>
+        <?php endif; ?>
 
         <div class="account-grid">
             <section class="account-section" aria-labelledby="reviews-heading">
@@ -56,7 +65,7 @@ $followedRestaurants = getFollowedRestaurants($currentUserId);
                                     <td>
                                         <div class="table-actions">
                                             <a class="secondary-button button-small" href="review-edit.php?id=<?= (int) $review['id'] ?>">Edit</a>
-                                            <button class="danger-button button-small" type="button">Delete</button>
+                                            <a class="danger-button button-small" href="review-delete.php?id=<?= (int) $review['id'] ?>">Delete</a>
                                         </div>
                                     </td>
                                 </tr>

@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$cancelUrl = hasRole('Restaurant') ? 'owner-account-info.php' : 'restaurant-list.php';
+$cancelUrl = hasRole('Restaurant') ? 'owner-account-info.php' : 'admin-restaurants.php';
 ?>
 <!DOCTYPE html>
 <html lang="en">

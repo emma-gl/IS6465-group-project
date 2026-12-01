@@ -1,5 +1,6 @@
 <?php
 $ownerTabs = [
+    'menu' => ['food-items.php', 'Menu'],
     'followers' => ['restaurant-followers.php', 'Followers'],
     'ratings' => ['restaurant-ratings.php', 'Food ratings'],
     'premium' => ['restaurant-premium.php', 'Premium'],

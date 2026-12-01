@@ -11,8 +11,26 @@ if ($restaurant === null) {
     $restaurantReviews = [];
     $foodItems = [];
 } else {
-    $restaurantReviews = getReviewsForRestaurant($restaurantId);
     $foodItems = getFoodItems($restaurantId);
+}
+
+// Members (and admins) can post a review.
+$canWriteReview = hasRole('Member', 'Admin');
+$reviewForm = ['food_item_id' => null, 'rating' => 0, 'comment' => ''];
+$reviewErrors = [];
+
+if ($restaurant !== null && $canWriteReview && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    [$data, $reviewErrors] = validateReviewInput($_POST, $restaurantId);
+    if ($reviewErrors === []) {
+        createReview(currentUser()['id'], $data);
+        header('Location: restaurant-reviews.php?restaurant=' . $restaurantId . '&posted=1');
+        exit;
+    }
+    $reviewForm = ['food_item_id' => $data['food_item_id'], 'rating' => $data['rating'] ?: 0, 'comment' => $data['comment']];
+}
+
+if ($restaurant !== null) {
+    $restaurantReviews = getReviewsForRestaurant($restaurantId);
 }
 ?>
 <!DOCTYPE html>
@@ -78,25 +96,35 @@ if ($restaurant === null) {
 
                 <?php if (!isLoggedIn()): ?>
                     <p class="intro"><a href="login.php">Log in</a>.</p>
-                <?php elseif (hasRole('Member')): ?>
-                <form class="crud-form write-review" method="post" action="">
+                <?php elseif ($canWriteReview): ?>
+                <form class="crud-form write-review" method="post" action="#write-review">
                     <h2 id="write-review">Write a review</h2>
-                    <input type="hidden" name="restaurant" value="<?= $restaurantId ?>">
+
+                    <?php if (isset($_GET['posted'])): ?>
+                        <p class="form-success" role="status">Thanks! Your review was posted.</p>
+                    <?php endif; ?>
+                    <?php if ($reviewErrors !== []): ?>
+                        <ul class="form-errors" role="alert">
+                            <?php foreach ($reviewErrors as $error): ?>
+                                <li><?= e($error) ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
 
                     <label for="food-item">Food item</label>
                     <select id="food-item" name="food_item_id" required>
                         <option value="">Select a food item</option>
                         <?php foreach ($foodItems as $foodItem): ?>
-                            <option value="<?= (int) $foodItem['id'] ?>"><?= htmlspecialchars($foodItem['name'], ENT_QUOTES, 'UTF-8') ?></option>
+                            <option value="<?= (int) $foodItem['id'] ?>"<?= (int) $foodItem['id'] === $reviewForm['food_item_id'] ? ' selected' : '' ?>><?= htmlspecialchars($foodItem['name'], ENT_QUOTES, 'UTF-8') ?></option>
                         <?php endforeach; ?>
                     </select>
 
-                    <?php $selectedRating = 0; require 'includes/star-input.php'; ?>
+                    <?php $selectedRating = $reviewForm['rating']; require 'includes/star-input.php'; ?>
 
                     <label for="comment">Your review</label>
-                    <textarea id="comment" name="comment" rows="5"></textarea>
+                    <textarea id="comment" name="comment" rows="5" maxlength="2000"><?= e($reviewForm['comment']) ?></textarea>
 
-                    <button class="follow-button" type="button">Submit review</button>
+                    <button class="follow-button" type="submit">Submit review</button>
                 </form>
                 <?php endif; ?>
             </article>

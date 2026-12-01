@@ -8,6 +8,10 @@ requireLogin();
 $reviewId = parseId($_GET['id'] ?? null);
 $review = $reviewId === null ? null : getReview($reviewId);
 $restaurant = $review === null ? null : getRestaurant((int) $review['restaurant_id']);
+$errors = [];
+
+$isAdmin = hasRole('Admin');
+$accountUrl = $isAdmin ? 'admin-reviews.php' : 'account-info.php';
 
 if ($review === null || $restaurant === null) {
     http_response_code(404);
@@ -15,6 +19,18 @@ if ($review === null || $restaurant === null) {
     denyAccess();
 } else {
     $foodItems = getFoodItems((int) $review['restaurant_id']);
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        [$data, $errors] = validateReviewInput($_POST, (int) $review['restaurant_id']);
+        if ($errors === []) {
+            updateReview($reviewId, $data);
+            header('Location: ' . $accountUrl . '?done=updated');
+            exit;
+        }
+        $review['food_item_id'] = $data['food_item_id'] ?? $review['food_item_id'];
+        $review['rating'] = $data['rating'] ?: 0;
+        $review['comment'] = $data['comment'];
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -35,13 +51,19 @@ if ($review === null || $restaurant === null) {
                 <p class="intro">Choose a review from your Account Info page to edit it.</p>
                 <a class="details-button" href="account-info.php">Back to account info</a>
             <?php else: ?>
-                <?php $accountUrl = 'account-info.php'; ?>
-                <a class="back-link" href="<?= htmlspecialchars($accountUrl, ENT_QUOTES, 'UTF-8') ?>">← Back to account info</a>
-                <h1>Edit your review</h1>
+                <a class="back-link" href="<?= $accountUrl ?>">← Back to <?= $isAdmin ? 'reviews' : 'account info' ?></a>
+                <h1><?= (int) $review['user_id'] === currentUser()['id'] ? 'Edit your review' : 'Edit ' . e($review['user']) . "'s review" ?></h1>
                 <p class="intro"><?= htmlspecialchars($restaurant['name'], ENT_QUOTES, 'UTF-8') ?></p>
 
+                <?php if ($errors !== []): ?>
+                    <ul class="form-errors" role="alert">
+                        <?php foreach ($errors as $error): ?>
+                            <li><?= e($error) ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+
                 <form class="crud-form" method="post" action="">
-                    <input type="hidden" name="review_id" value="<?= $reviewId ?>">
 
                     <label for="food-item">Food item</label>
                     <select id="food-item" name="food_item_id" required>
@@ -56,7 +78,7 @@ if ($review === null || $restaurant === null) {
                     <textarea id="comment" name="comment" rows="5"><?= htmlspecialchars($review['comment'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
 
                     <div class="page-actions">
-                        <button class="follow-button" type="button">Save changes</button>
+                        <button class="follow-button" type="submit">Save changes</button>
                         <a class="secondary-button" href="<?= htmlspecialchars($accountUrl, ENT_QUOTES, 'UTF-8') ?>">Cancel</a>
                     </div>
                 </form>

@@ -55,76 +55,20 @@ const REGISTRATION_ROLES = [
 // messages; an empty list means the account was created.
 function registerUser(array $data): array
 {
-    $username = $data['username'];
-    $firstName = $data['first_name'];
-    $lastName = $data['last_name'];
-    $email = $data['email'];
-    $password = $data['password'];
-    $role = $data['role'];
+    require_once __DIR__ . '/users.php';
 
-    $errors = [];
-
-    if (!preg_match('/^[A-Za-z0-9_.]{3,50}$/', $username)) {
-        $errors[] = 'Username must be 3–50 characters: letters, numbers, dots or underscores.';
-    }
-    if ($firstName === '' || mb_strlen($firstName) > 100) {
-        $errors[] = 'Please enter your first name (up to 100 characters).';
-    }
-    if ($lastName === '' || mb_strlen($lastName) > 100) {
-        $errors[] = 'Please enter your last name (up to 100 characters).';
-    }
-    if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || strlen($email) > 255) {
-        $errors[] = 'Please enter a valid email address.';
-    }
-    if (strlen($password) < 8) {
-        $errors[] = 'Password must be at least 8 characters.';
-    } elseif ($password !== $data['confirm_password']) {
-        $errors[] = 'Passwords do not match.';
-    }
-    if (!array_key_exists($role, REGISTRATION_ROLES)) {
-        $errors[] = 'Please choose an account type.';
-    }
-
+    [$data, $errors] = validateUserInput($data, null, array_keys(REGISTRATION_ROLES));
     if ($errors !== []) {
         return $errors;
     }
 
-    $taken = db()->prepare(
-        'SELECT
-            SUM(username = :username COLLATE NOCASE) AS username_taken,
-            SUM(email = :email COLLATE NOCASE) AS email_taken
-         FROM users'
-    );
-    $taken->execute([':username' => $username, ':email' => $email]);
-    $row = $taken->fetch();
-    if ((int) $row['username_taken'] > 0) {
-        $errors[] = 'That username is already taken.';
-    }
-    if ((int) $row['email_taken'] > 0) {
-        $errors[] = 'An account with that email already exists.';
-    }
-    if ($errors !== []) {
-        return $errors;
-    }
-
-    $insert = db()->prepare(
-        'INSERT INTO users (username, first_name, last_name, email, password_hash, role)
-         VALUES (?, ?, ?, ?, ?, ?)'
-    );
-    $insert->execute([
-        $username,
-        $firstName,
-        $lastName,
-        $email,
-        password_hash($password, PASSWORD_DEFAULT),
-        $role,
-    ]);
+    $userId = createUser($data);
 
     session_regenerate_id(true);
     $_SESSION['user'] = [
-        'id' => (int) db()->lastInsertId(),
-        'first_name' => $firstName,
-        'role' => $role,
+        'id' => $userId,
+        'first_name' => $data['first_name'],
+        'role' => $data['role'],
     ];
     return [];
 }
