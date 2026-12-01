@@ -1,11 +1,16 @@
 <?php
 require_once __DIR__ . '/db.php';
 
-$cuisineOptions = ['Italian', 'Mexican', 'Seafood', 'Brunch', 'Noodles', 'American', 'Asian', 'Other'];
 $priceRangeOptions = ['$', '$$', '$$$', '$$$$'];
+
+const ACTIVE_MEMBERSHIP_WHERE = "
+    pm.restaurant_id = r.restaurant_id
+    AND pm.status = 'Active'
+    AND date('now', 'localtime') BETWEEN pm.start_date AND pm.end_date";
 
 const RESTAURANT_SELECT = '
     SELECT r.restaurant_id AS id,
+           r.owner_user_id,
            r.name,
            r.cuisine_type AS cuisine,
            r.price_range,
@@ -13,7 +18,8 @@ const RESTAURANT_SELECT = '
            r.city,
            r.phone,
            r.avg_rating AS rating,
-           (SELECT COUNT(*) FROM follow f WHERE f.restaurant_id = r.restaurant_id) AS followers
+           (SELECT COUNT(*) FROM follow f WHERE f.restaurant_id = r.restaurant_id) AS followers,
+           EXISTS (SELECT 1 FROM premium_membership pm WHERE ' . ACTIVE_MEMBERSHIP_WHERE . ') AS is_premium
     FROM restaurants r';
 
 function getRestaurants(string $sortField = 'rating', string $sortDirection = 'desc'): array
@@ -21,7 +27,214 @@ function getRestaurants(string $sortField = 'rating', string $sortDirection = 'd
     $column = $sortField === 'followers' ? 'followers' : 'rating';
     $direction = $sortDirection === 'asc' ? 'ASC' : 'DESC';
 
-    return db()->query(RESTAURANT_SELECT . " ORDER BY $column $direction, r.name")->fetchAll();
+    return db()->query(RESTAURANT_SELECT . " ORDER BY is_premium DESC, $column $direction, r.name")->fetchAll();
+}
+
+function getCuisineOptions(): array
+{
+    $defaults = ['American', 'Asian', 'Brunch', 'Italian', 'Mexican', 'Noodles', 'Seafood'];
+    $used = db()->query('SELECT DISTINCT cuisine_type FROM restaurants')->fetchAll(PDO::FETCH_COLUMN);
+    $options = array_unique(array_merge($defaults, $used));
+    sort($options, SORT_NATURAL | SORT_FLAG_CASE);
+    $options[] = 'Other';
+    return array_values(array_unique($options));
+}
+
+function getRestaurantOwners(): array
+{
+    return db()->query(
+        "SELECT user_id AS id, first_name, last_name, username FROM users WHERE role = 'Restaurant' ORDER BY first_name, last_name"
+    )->fetchAll();
+}
+
+function validateRestaurantInput(array $input): array
+{
+    global $priceRangeOptions;
+
+    $data = [];
+    foreach (['name', 'cuisine', 'price_range', 'address', 'city', 'phone'] as $field) {
+        $value = $input[$field] ?? '';
+        $data[$field] = is_string($value) ? trim($value) : '';
+    }
+
+    $errors = [];
+    if ($data['name'] === '' || mb_strlen($data['name']) > 255) {
+        $errors[] = 'Please enter the restaurant name (up to 255 characters).';
+    }
+    if (!in_array($data['cuisine'], getCuisineOptions(), true)) {
+        $errors[] = 'Please choose a type of cuisine.';
+    }
+    if (!in_array($data['price_range'], $priceRangeOptions, true)) {
+        $errors[] = 'Please choose a price range.';
+    }
+    if ($data['address'] === '' || mb_strlen($data['address']) > 255) {
+        $errors[] = 'Please enter the address (up to 255 characters).';
+    }
+    if ($data['city'] === '' || mb_strlen($data['city']) > 100) {
+        $errors[] = 'Please enter the city (up to 100 characters).';
+    }
+    if (!preg_match('/^[0-9 ()+.-]{7,30}$/', $data['phone'])) {
+        $errors[] = 'Please enter a valid phone number, e.g. 801-555-0100.';
+    }
+
+    return [$data, $errors];
+}
+
+function createRestaurant(array $data, int $ownerUserId): int
+{
+    $statement = db()->prepare(
+        'INSERT INTO restaurants (owner_user_id, name, cuisine_type, price_range, address, city, phone)
+         VALUES (?, ?, ?, ?, ?, ?, ?)'
+    );
+    $statement->execute([
+        $ownerUserId, $data['name'], $data['cuisine'], $data['price_range'],
+        $data['address'], $data['city'], $data['phone'],
+    ]);
+    return (int) db()->lastInsertId();
+}
+
+function updateRestaurant(int $restaurantId, array $data): void
+{
+    $statement = db()->prepare(
+        'UPDATE restaurants
+         SET name = ?, cuisine_type = ?, price_range = ?, address = ?, city = ?, phone = ?
+         WHERE restaurant_id = ?'
+    );
+    $statement->execute([
+        $data['name'], $data['cuisine'], $data['price_range'],
+        $data['address'], $data['city'], $data['phone'], $restaurantId,
+    ]);
+}
+
+function deleteRestaurant(int $restaurantId): void
+{
+    $db = db();
+    $db->beginTransaction();
+    try {
+        $db->prepare(
+            'DELETE FROM review WHERE food_item_id IN (SELECT food_item_id FROM food_item WHERE restaurant_id = ?)'
+        )->execute([$restaurantId]);
+        foreach (['food_item', 'follow', 'premium_membership', 'restaurants'] as $table) {
+            $db->prepare("DELETE FROM $table WHERE restaurant_id = ?")->execute([$restaurantId]);
+        }
+        $db->commit();
+    } catch (Throwable $exception) {
+        $db->rollBack();
+        throw $exception;
+    }
+}
+
+function followRestaurant(int $userId, int $restaurantId): void
+{
+    db()->prepare(
+        "INSERT OR IGNORE INTO follow (user_id, restaurant_id, followed_at) VALUES (?, ?, datetime('now', 'localtime'))"
+    )->execute([$userId, $restaurantId]);
+}
+
+function unfollowRestaurant(int $userId, int $restaurantId): void
+{
+    db()->prepare('DELETE FROM follow WHERE user_id = ? AND restaurant_id = ?')->execute([$userId, $restaurantId]);
+}
+
+function getFollowers(int $restaurantId): array
+{
+    $statement = db()->prepare(
+        'SELECT u.username, u.first_name, u.last_name, f.followed_at
+         FROM follow f
+         JOIN users u ON u.user_id = f.user_id
+         WHERE f.restaurant_id = ?
+         ORDER BY f.followed_at DESC, u.username'
+    );
+    $statement->execute([$restaurantId]);
+    return $statement->fetchAll();
+}
+
+function getFoodItemRatings(int $restaurantId): array
+{
+    $statement = db()->prepare(
+        'SELECT f.food_item_id AS id,
+                f.name,
+                f.category,
+                f.price,
+                AVG(v.rating) AS avg_rating,
+                COUNT(v.review_id) AS review_count
+         FROM food_item f
+         LEFT JOIN review v ON v.food_item_id = f.food_item_id
+         WHERE f.restaurant_id = ?
+         GROUP BY f.food_item_id
+         ORDER BY avg_rating IS NULL, avg_rating DESC, f.name'
+    );
+    $statement->execute([$restaurantId]);
+    return $statement->fetchAll();
+}
+
+const PREMIUM_PLANS = [
+    'Monthly' => ['label' => 'Monthly', 'price' => 19.99, 'months' => 1],
+    'Annual' => ['label' => 'Annual (save 17%)', 'price' => 199.99, 'months' => 12],
+];
+
+function getPremiumUntil(int $restaurantId): ?string
+{
+    $statement = db()->prepare(
+        "SELECT MAX(pm.end_date)
+         FROM premium_membership pm
+         JOIN restaurants r ON r.restaurant_id = pm.restaurant_id
+         WHERE r.restaurant_id = :id
+           AND pm.status = 'Active'
+           AND pm.end_date >= date('now', 'localtime')
+           AND EXISTS (SELECT 1 FROM premium_membership pm WHERE " . ACTIVE_MEMBERSHIP_WHERE . ')'
+    );
+    $statement->execute([':id' => $restaurantId]);
+    return $statement->fetchColumn() ?: null;
+}
+
+function getMembershipHistory(int $restaurantId): array
+{
+    $statement = db()->prepare(
+        'SELECT * FROM premium_membership WHERE restaurant_id = ? ORDER BY start_date DESC, membership_id DESC'
+    );
+    $statement->execute([$restaurantId]);
+    return $statement->fetchAll();
+}
+
+function purchasePremium(int $restaurantId, string $tier): array
+{
+    $plan = PREMIUM_PLANS[$tier];
+
+    $statement = db()->prepare(
+        "SELECT COALESCE(date(MAX(end_date), '+1 day'), date('now', 'localtime')) AS start_date
+         FROM premium_membership
+         WHERE restaurant_id = ? AND status = 'Active' AND end_date >= date('now', 'localtime')"
+    );
+    $statement->execute([$restaurantId]);
+    $start = $statement->fetchColumn();
+
+    $statement = db()->prepare("SELECT date(?, ?, '-1 day')");
+    $statement->execute([$start, '+' . $plan['months'] . ' months']);
+    $end = $statement->fetchColumn();
+
+    $insert = db()->prepare(
+        "INSERT INTO premium_membership (restaurant_id, tier, amount_paid, paid_at, start_date, end_date, status)
+         VALUES (?, ?, ?, datetime('now', 'localtime'), ?, ?, 'Active')"
+    );
+    $insert->execute([$restaurantId, $tier, $plan['price'], $start, $end]);
+
+    return ['start_date' => $start, 'end_date' => $end];
+}
+
+function formatDate(string $date): string
+{
+    return date('M j, Y', strtotime($date));
+}
+
+function premiumBadge(): string
+{
+    return '<span class="premium-badge" title="Premium restaurant">★ Premium</span>';
+}
+
+function e(?string $value): string
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
 function getRestaurant(int $restaurantId): ?array

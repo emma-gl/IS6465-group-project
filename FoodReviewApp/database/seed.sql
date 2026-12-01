@@ -174,4 +174,19 @@ INSERT INTO review (review_id, user_id, food_item_id, rating, comment, created_a
 INSERT INTO follow (user_id, restaurant_id, followed_at) VALUES
     (1, 1, '2026-09-05 12:00:00'),
     (1, 3, '2026-09-05 12:00:00'),
-    (1, 5, '2026-09-05 12:00:00');
+    (1, 5, '2026-09-05 12:00:00'),
+    (1, 9, '2026-09-20 12:00:00'),
+    (3, 1, '2026-09-12 12:00:00'),
+    (3, 2, '2026-10-01 12:00:00'),
+    (4, 1, '2026-10-15 12:00:00'),
+    (4, 16, '2026-10-18 12:00:00'),
+    (5, 2, '2026-10-20 12:00:00'),
+    (5, 9, '2026-11-02 12:00:00');
+
+-- Premium memberships: restaurants 1, 9 and 16 are premium (shown first in the list);
+-- restaurant 3's membership has expired, so it is not.
+INSERT INTO premium_membership (membership_id, restaurant_id, tier, amount_paid, paid_at, start_date, end_date, status) VALUES
+    (1, 1,  'Annual',  199.99, '2026-09-01 09:00:00', '2026-09-01', '2027-08-31', 'Active'),
+    (2, 9,  'Annual',  199.99, '2026-10-01 09:00:00', '2026-10-01', '2027-09-30', 'Active'),
+    (3, 16, 'Annual',  199.99, '2026-11-01 09:00:00', '2026-11-01', '2027-10-31', 'Active'),
+    (4, 3,  'Monthly',  19.99, '2026-08-01 09:00:00', '2026-08-01', '2026-08-31', 'Expired');

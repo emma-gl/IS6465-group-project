@@ -33,7 +33,15 @@ if ($restaurant === null) {
         <?php else: ?>
             <article class="restaurant-details">
                 <a class="back-link" href="restaurant-list.php">← Back to restaurants</a>
-                <h1><?= htmlspecialchars($restaurant['name'], ENT_QUOTES, 'UTF-8') ?></h1>
+                <?php if (isset($_GET['added']) || isset($_GET['updated'])): ?>
+                    <p class="form-success" role="status">
+                        Restaurant <?= isset($_GET['added']) ? 'added' : 'updated' ?>.
+                    </p>
+                <?php endif; ?>
+                <h1>
+                    <?= htmlspecialchars($restaurant['name'], ENT_QUOTES, 'UTF-8') ?>
+                    <?php if ($restaurant['is_premium']): ?><?= premiumBadge() ?><?php endif; ?>
+                </h1>
 
                 <div class="restaurant-layout">
                     <div class="restaurant-image" role="img" aria-label="<?= htmlspecialchars($restaurant['name'], ENT_QUOTES, 'UTF-8') ?> logo placeholder">
@@ -69,7 +77,12 @@ if ($restaurant === null) {
 
                         <div class="page-actions">
                             <?php if (hasRole('Member')): ?>
-                                <button class="follow-button" type="button" aria-pressed="<?= $following ? 'true' : 'false' ?>"><?= $following ? 'Unfollow' : 'Follow' ?></button>
+                                <form class="inline-form" method="post" action="follow.php">
+                                    <input type="hidden" name="restaurant" value="<?= $restaurantId ?>">
+                                    <input type="hidden" name="action" value="<?= $following ? 'unfollow' : 'follow' ?>">
+                                    <input type="hidden" name="return_to" value="details">
+                                    <button class="follow-button" type="submit" aria-pressed="<?= $following ? 'true' : 'false' ?>"><?= $following ? 'Unfollow' : 'Follow' ?></button>
+                                </form>
                             <?php endif; ?>
                             <a class="details-button" href="restaurant-reviews.php?restaurant=<?= $restaurantId ?>">View reviews</a>
                         </div>
@@ -81,6 +94,9 @@ if ($restaurant === null) {
                         <h2 id="manage-heading">Manage restaurant</h2>
                         <div class="page-actions">
                             <a class="secondary-button" href="restaurant-edit.php?restaurant=<?= $restaurantId ?>">Edit restaurant</a>
+                            <a class="secondary-button" href="restaurant-followers.php?restaurant=<?= $restaurantId ?>">Followers</a>
+                            <a class="secondary-button" href="restaurant-ratings.php?restaurant=<?= $restaurantId ?>">Food ratings</a>
+                            <a class="secondary-button" href="restaurant-premium.php?restaurant=<?= $restaurantId ?>">Premium</a>
                             <a class="danger-button" href="restaurant-delete.php?restaurant=<?= $restaurantId ?>">Delete restaurant</a>
                         </div>
                     </section>
@@ -88,16 +104,5 @@ if ($restaurant === null) {
             </article>
         <?php endif; ?>
     </main>
-    <script>
-        const followButton = document.querySelector('.follow-button');
-
-        if (followButton) {
-            followButton.addEventListener('click', () => {
-                const isFollowing = followButton.getAttribute('aria-pressed') === 'true';
-                followButton.setAttribute('aria-pressed', String(!isFollowing));
-                followButton.textContent = isFollowing ? 'Follow' : 'Unfollow';
-            });
-        }
-    </script>
 </body>
 </html>

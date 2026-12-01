@@ -17,3 +17,4 @@ create the following table structure in schema.sql: follow table- user_id (PK,FK
 create the following table structure in schema.sql: food_item table- food_item_id (PK), restaurant_id (FK), name, description, price, category
 update all tables in schema.sql to include "if not exists" statement to prevent duplication
 create the following table structure in schema.sql: review table- review_id (PK), user_id (FK), food_item_id (FK), rating, comment, created_at (datetime), updated_at (datetime)
+On the restaurant list for everyone (reviewers), show premium restaurants first and have some sort of premium restuarant star/flag

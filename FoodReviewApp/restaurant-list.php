@@ -31,7 +31,10 @@ $sortedRestaurants = getRestaurants($sortField, $sortDirection);
     <main>
         <a class="back-link" href="landing-page.php">← Back to home</a>
         <h1>Browse restaurants</h1>
-        <p class="intro">Explore local spots and see what diners are saying.</p>
+        <?php if (is_string($_GET['deleted'] ?? null)): ?>
+            <p class="form-success" role="status"><?= e($_GET['deleted']) ?> was deleted.</p>
+        <?php endif; ?>
+        <p class="intro">Explore local spots and see what diners are saying. Premium restaurants are listed first.</p>
 
         <div class="list-toolbar">
             <form class="sort-form" method="get" action="">
@@ -53,9 +56,12 @@ $sortedRestaurants = getRestaurants($sortField, $sortDirection);
                 <p class="intro">No restaurants yet</p>
             <?php endif; ?>
             <?php foreach ($sortedRestaurants as $restaurant): ?>
-                <article class="restaurant-card">
+                <article class="restaurant-card<?= $restaurant['is_premium'] ? ' is-premium' : '' ?>">
                     <div class="restaurant-card-info">
-                        <h2><?= htmlspecialchars($restaurant['name'], ENT_QUOTES, 'UTF-8') ?></h2>
+                        <h2>
+                            <?= htmlspecialchars($restaurant['name'], ENT_QUOTES, 'UTF-8') ?>
+                            <?php if ($restaurant['is_premium']): ?><?= premiumBadge() ?><?php endif; ?>
+                        </h2>
                         <p><?= htmlspecialchars($restaurant['cuisine'] . ' · ' . $restaurant['price_range'] . ' · ' . $restaurant['city'], ENT_QUOTES, 'UTF-8') ?></p>
                         <div class="restaurant-stats">
                             <span class="rating" aria-label="Rating: <?= formatRating($restaurant['rating']) ?>">
