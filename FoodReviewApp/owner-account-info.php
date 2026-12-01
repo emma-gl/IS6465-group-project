@@ -71,6 +71,7 @@ $managedRestaurants = getRestaurantsByIds(getOwnedRestaurantIds());
                                             <a class="secondary-button button-small" href="restaurant-details.php?restaurant=<?= $restaurantId ?>">Info</a>
                                             <a class="secondary-button button-small" href="restaurant-edit.php?restaurant=<?= $restaurantId ?>">Edit</a>
                                             <a class="secondary-button button-small" href="restaurant-followers.php?restaurant=<?= $restaurantId ?>">Followers</a>
+                                            <a class="secondary-button button-small" href="food-items.php?restaurant=<?= $restaurantId ?>">Menu</a>
                                             <a class="secondary-button button-small" href="restaurant-ratings.php?restaurant=<?= $restaurantId ?>">Ratings</a>
                                             <a class="secondary-button button-small" href="restaurant-premium.php?restaurant=<?= $restaurantId ?>">Premium</a>
                                             <a class="danger-button button-small" href="restaurant-delete.php?restaurant=<?= $restaurantId ?>">Delete</a>

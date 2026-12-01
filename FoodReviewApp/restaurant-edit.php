@@ -21,12 +21,29 @@ if ($restaurant === null) {
         'address' => $restaurant['address'],
         'city' => $restaurant['city'],
         'phone' => $restaurant['phone'],
+        'owner' => (string) $restaurant['owner_user_id'],
     ];
 
+    $isAdmin = hasRole('Admin');
+    $owners = $isAdmin ? getRestaurantOwners() : [];
+
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        [$form, $errors] = validateRestaurantInput($_POST);
+        [$data, $errors] = validateRestaurantInput($_POST);
+        $form = array_merge($form, $data);
+
+        if ($isAdmin) {
+            $form['owner'] = is_string($_POST['owner'] ?? null) ? $_POST['owner'] : '';
+            $ownerId = parseId($form['owner']);
+            if (!in_array($ownerId, array_map('intval', array_column($owners, 'id')), true)) {
+                $errors[] = 'Please choose the restaurant owner.';
+            }
+        }
+
         if ($errors === []) {
-            updateRestaurant($restaurantId, $form);
+            updateRestaurant($restaurantId, $data);
+            if ($isAdmin) {
+                updateRestaurantOwner($restaurantId, $ownerId);
+            }
             header('Location: restaurant-details.php?restaurant=' . $restaurantId . '&updated=1');
             exit;
         }
@@ -65,6 +82,18 @@ if ($restaurant === null) {
                 <?php endif; ?>
 
                 <form class="crud-form" method="post" action="">
+                    <?php if ($isAdmin): ?>
+                        <label for="owner">Owner</label>
+                        <select id="owner" name="owner" required>
+                            <option value="">Select an owner</option>
+                            <?php foreach ($owners as $owner): ?>
+                                <option value="<?= (int) $owner['id'] ?>"<?= (string) $owner['id'] === $form['owner'] ? ' selected' : '' ?>>
+                                    <?= e($owner['first_name'] . ' ' . $owner['last_name'] . ' (' . $owner['username'] . ')') ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php endif; ?>
+
                     <?php require 'includes/restaurant-form-fields.php'; ?>
 
                     <div class="page-actions">

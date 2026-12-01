@@ -95,6 +95,7 @@ if ($restaurant === null) {
                         <div class="page-actions">
                             <a class="secondary-button" href="restaurant-edit.php?restaurant=<?= $restaurantId ?>">Edit restaurant</a>
                             <a class="secondary-button" href="restaurant-followers.php?restaurant=<?= $restaurantId ?>">Followers</a>
+                            <a class="secondary-button" href="food-items.php?restaurant=<?= $restaurantId ?>">Menu</a>
                             <a class="secondary-button" href="restaurant-ratings.php?restaurant=<?= $restaurantId ?>">Food ratings</a>
                             <a class="secondary-button" href="restaurant-premium.php?restaurant=<?= $restaurantId ?>">Premium</a>
                             <a class="danger-button" href="restaurant-delete.php?restaurant=<?= $restaurantId ?>">Delete restaurant</a>

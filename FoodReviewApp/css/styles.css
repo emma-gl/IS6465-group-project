@@ -775,3 +775,118 @@ body.login-page .temp-note {
 .checkbox-label input {
     margin-top: 3px;
 }
+
+/* Admin dashboard and report */
+.stat-grid {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    margin-bottom: 24px;
+}
+
+.stat-card {
+    background: #fff;
+    border: 1px solid #e1e8e2;
+    border-radius: 10px;
+    color: inherit;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 20px;
+    text-decoration: none;
+}
+
+a.stat-card:hover {
+    border-color: #287348;
+}
+
+.stat-label {
+    color: #5c6b62;
+    font-size: 0.9rem;
+}
+
+.stat-value {
+    font-size: 1.9rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+}
+
+.stat-action {
+    color: #287348;
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-top: auto;
+}
+
+.report-grid {
+    display: grid;
+    gap: 20px;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    margin-bottom: 20px;
+}
+
+.data-table .num {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.data-table tfoot th,
+.data-table tfoot td {
+    border-top: 2px solid #e1e8e2;
+    border-bottom: 0;
+}
+
+.filter-form {
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.sort-form input[type="search"],
+.sort-form input[type="date"] {
+    border: 1px solid #cbd5ce;
+    border-radius: 6px;
+    font: inherit;
+    padding: 9px 12px;
+}
+
+.sort-form a {
+    color: #287348;
+    font-weight: 600;
+}
+
+.section-heading {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.section-heading h2 {
+    font-size: 1.25rem;
+    margin: 0;
+}
+
+.review-cell {
+    max-width: 420px;
+}
+
+.review-quote {
+    border-left: 3px solid #e1e8e2;
+    color: #526158;
+    margin: 0 0 20px;
+    padding: 4px 0 4px 14px;
+}
+
+.crud-form input[type="email"],
+.crud-form input[type="password"] {
+    background: #fff;
+    border: 1px solid #cbd5ce;
+    border-radius: 6px;
+    display: block;
+    font: inherit;
+    margin-bottom: 20px;
+    padding: 12px;
+    width: 100%;
+}
