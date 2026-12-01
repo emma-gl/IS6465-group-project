@@ -11,6 +11,11 @@ if ($restaurant === null) {
     http_response_code(404);
 } elseif (!canManageRestaurant($restaurantId)) {
     denyAccess();
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    deleteRestaurant($restaurantId);
+    $returnPage = hasRole('Restaurant') ? 'owner-account-info.php' : 'restaurant-list.php';
+    header('Location: ' . $returnPage . '?deleted=' . urlencode($restaurant['name']));
+    exit;
 }
 ?>
 <!DOCTYPE html>
@@ -35,11 +40,10 @@ if ($restaurant === null) {
                 <h1>Delete Restaurant</h1>
                 <p class="intro">
                     Are you sure you want to delete <strong><?= htmlspecialchars($restaurant['name'], ENT_QUOTES, 'UTF-8') ?></strong>?
-                    Its reviews will be removed too.
+                    Its menu items, reviews, followers and premium membership will be removed too. This can't be undone.
                 </p>
                 <form class="page-actions" method="post" action="">
-                    <input type="hidden" name="restaurant" value="<?= $restaurantId ?>">
-                    <button class="danger-button" type="button">Delete</button>
+                    <button class="danger-button" type="submit">Delete</button>
                     <a class="secondary-button" href="<?= htmlspecialchars($detailsUrl, ENT_QUOTES, 'UTF-8') ?>">Cancel</a>
                 </form>
             <?php endif; ?>

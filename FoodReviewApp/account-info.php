@@ -83,7 +83,12 @@ $followedRestaurants = getFollowedRestaurants($currentUserId);
                                     <td>
                                         <div class="table-actions">
                                             <a class="secondary-button button-small" href="restaurant-details.php?restaurant=<?= (int) $restaurant['id'] ?>">Info</a>
-                                            <button class="danger-button button-small" type="button">Unfollow</button>
+                                            <form class="inline-form" method="post" action="follow.php">
+                                                <input type="hidden" name="restaurant" value="<?= (int) $restaurant['id'] ?>">
+                                                <input type="hidden" name="action" value="unfollow">
+                                                <input type="hidden" name="return_to" value="account">
+                                                <button class="danger-button button-small" type="submit">Unfollow</button>
+                                            </form>
                                         </div>
                                     </td>
                                 </tr>
