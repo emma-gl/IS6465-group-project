@@ -16,6 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         // TEMPORARY: remember which login button was pressed so Account Info opens the right page.
         $_SESSION['role'] = ($_POST['role'] ?? '') === 'restaurant_owner' ? 'restaurant_owner' : 'reviewer';
+        $_SESSION['username'] = $username;
         header('Location: landing-page.php');
         exit;
     }
