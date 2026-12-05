@@ -1,11 +1,5 @@
 # IS6465-group-project
 
-Note: Navigation banner for restaurant manager page on the owner account is a little buggy, the first two options are on the bottom of the page and the rest are on the top. Fix?
-
-Scott Account:
-scott
-Password123
-
 Test Admin Account:
 admin
 admin
@@ -17,3 +11,11 @@ test12345
 Test Restaurant Owner Account:
 owner12345
 owner12345
+
+Restaurant owner2:
+pjones
+acrobat
+
+
+Admin Link for Test:
+https://refactored-meme-r469qw677wq5fww5r-8000.app.github.dev/FoodReviewApp/admin-fees-report.php
